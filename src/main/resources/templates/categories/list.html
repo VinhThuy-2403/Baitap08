@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title>Danh sách Category</title>
+    <script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
+    <style>
+        table { border-collapse: collapse; width: 100%; margin-top: 15px;}
+        th, td { border: 1px solid #ccc; padding: 8px; text-align: left;}
+        th { background: #f5f5f5; }
+        input[type=text] { padding: 4px; margin: 4px 0; }
+        button { padding: 4px 10px; cursor: pointer; }
+        #editForm { margin-top: 20px; border-top: 1px solid #ccc; padding-top: 15px; }
+    </style>
+</head>
+<body>
+<section layout:fragment="content">
+    <h2>Quản lý Category (AJAX CRUD)</h2>
+
+    <!-- ===== Form thêm mới ===== -->
+    <h3>Thêm Category mới</h3>
+    <form id="addForm" onsubmit="return false;">
+        <input type="text" id="newName" placeholder="Name" required>
+        <input type="text" id="newDescription" placeholder="Description">
+        <button type="submit">Thêm</button>
+    </form>
+
+    <!-- ===== Bảng danh sách ===== -->
+    <h3>Danh sách Category</h3>
+    <table>
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Description</th>
+            <th>Action</th>
+        </tr>
+        </thead>
+        <tbody id="categoryBody">
+        <!-- dữ liệu sẽ được load bằng AJAX -->
+        </tbody>
+    </table>
+
+    <!-- ===== Form sửa ===== -->
+    <div id="editForm" style="display:none;">
+        <h3>Sửa Category</h3>
+        <form onsubmit="return false;">
+            <input type="hidden" id="editId">
+            <input type="text" id="editName" placeholder="Name" required>
+            <input type="text" id="editDescription" placeholder="Description">
+            <button id="btnUpdate" type="submit">Cập nhật</button>
+            <button id="btnCancel" type="button">Hủy</button>
+        </form>
+    </div>
+
+<script>
+$(function () {
+
+    // ===== Hàm load danh sách =====
+    function loadCategories() {
+        $.getJSON("/api/categories", function (data) {
+            $("#categoryBody").empty();
+            $.each(data, function (i, c) {
+                $("#categoryBody").append(
+                    `<tr>
+                        <td>${c.id}</td>
+                        <td>${c.name}</td>
+                        <td>${c.description || ''}</td>
+                        <td>
+                            <button class="btnEdit"
+                                    data-id="${c.id}"
+                                    data-name="${c.name}"
+                                    data-desc="${c.description || ''}">Sửa</button>
+                            <button class="btnDelete" data-id="${c.id}">Xóa</button>
+                        </td>
+                     </tr>`
+                );
+            });
+        });
+    }
+
+    // Gọi lần đầu
+    loadCategories();
+
+    // ===== Thêm mới =====
+    $("#addForm").submit(function () {
+        const name = $("#newName").val().trim();
+        const description = $("#newDescription").val().trim();
+        if (!name) { alert("Vui lòng nhập Name"); return; }
+
+        $.ajax({
+            url: "/api/categories",
+            type: "POST",
+            contentType: "application/json",
+            data: JSON.stringify({ name: name, description: description }),
+            success: function () {
+                alert("Đã thêm mới!");
+                $("#newName").val("");
+                $("#newDescription").val("");
+                loadCategories();
+            },
+            error: function () { alert("Thêm mới thất bại!"); }
+        });
+    });
+
+    // ===== Xóa =====
+    $("#categoryBody").on("click", ".btnDelete", function () {
+        const id = $(this).data("id");
+        if (confirm("Xóa Category ID " + id + " ?")) {
+            $.ajax({
+                url: "/api/categories/" + id,
+                type: "DELETE",
+                success: function () {
+                    alert("Đã xóa thành công!");
+                    loadCategories();
+                },
+                error: function () { alert("Xóa thất bại!"); }
+            });
+        }
+    });
+
+    // ===== Mở form sửa =====
+    $("#categoryBody").on("click", ".btnEdit", function () {
+        $("#editId").val($(this).data("id"));
+        $("#editName").val($(this).data("name"));
+        $("#editDescription").val($(this).data("desc"));
+        $("#editForm").show();
+    });
+
+    // ===== Cập nhật (PUT) =====
+    $("#btnUpdate").click(function () {
+        const id = $("#editId").val();
+        const name = $("#editName").val().trim();
+        const description = $("#editDescription").val().trim();
+        if (!name) { alert("Vui lòng nhập Name"); return; }
+
+        $.ajax({
+            url: "/api/categories/" + id,
+            type: "PUT",
+            contentType: "application/json",
+            data: JSON.stringify({ name: name, description: description }),
+            success: function () {
+                alert("Đã cập nhật!");
+                $("#editForm").hide();
+                loadCategories();
+            },
+            error: function () { alert("Cập nhật thất bại!"); }
+        });
+    });
+
+    // ===== Hủy sửa =====
+    $("#btnCancel").click(function () {
+        $("#editForm").hide();
+    });
+});
+</script>
+</section>
+</body>
+</html>

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <meta charset="UTF-8">
+    <title>Quản lý Product (AJAX)</title>
+    <script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
+    <style>
+        table { border-collapse: collapse; width: 100%; margin-top: 15px;}
+        th, td { border: 1px solid #ccc; padding: 8px; text-align: left;}
+        th { background: #f5f5f5; }
+        input[type=text], input[type=number], select { padding: 4px; margin: 4px 0; }
+        button { padding: 4px 10px; cursor: pointer; }
+        #editForm { margin-top: 20px; border-top: 1px solid #ccc; padding-top: 15px; }
+    </style>
+</head>
+<body>
+<section layout:fragment="content">
+    <h2>Quản lý Product (AJAX)</h2>
+
+    <!-- ===== Form thêm mới ===== -->
+    <h3>Thêm Product mới</h3>
+    <form id="addForm" onsubmit="return false;">
+        <input type="text" id="newName" placeholder="Name" required>
+        <input type="text" id="newDescription" placeholder="Description">
+        <input type="number" id="newPrice" placeholder="Price" min="0" step="0.01" required>
+        <select id="newCategory"></select>
+        <button type="submit">Thêm</button>
+    </form>
+
+    <!-- ===== Bảng danh sách ===== -->
+    <h3>Danh sách Product</h3>
+    <table>
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Description</th>
+            <th>Price</th>
+            <th>Category</th>
+            <th>Action</th>
+        </tr>
+        </thead>
+        <tbody id="productBody">
+        <!-- dữ liệu sẽ được load bằng AJAX -->
+        </tbody>
+    </table>
+
+    <!-- ===== Form sửa ===== -->
+    <div id="editForm" style="display:none;">
+        <h3>Sửa Product</h3>
+        <form onsubmit="return false;">
+            <input type="hidden" id="editId">
+            <input type="text" id="editName" placeholder="Name" required>
+            <input type="text" id="editDescription" placeholder="Description">
+            <input type="number" id="editPrice" placeholder="Price" min="0" step="0.01" required>
+            <select id="editCategory"></select>
+            <button id="btnUpdate" type="submit">Cập nhật</button>
+            <button id="btnCancel" type="button">Hủy</button>
+        </form>
+    </div>
+
+<script>
+$(function () {
+
+    // ===== Load Category cho select =====
+    function loadCategorySelect(selector) {
+        $.getJSON("/api/categories", function (cats) {
+            const sel = $(selector);
+            sel.empty();
+            $.each(cats, function(i,c){
+                sel.append(`<option value="${c.id}">${c.name}</option>`);
+            });
+        });
+    }
+
+    // ===== Load danh sách Product =====
+    function loadProducts() {
+        $.getJSON("/api/products", function (data) {
+            $("#productBody").empty();
+            $.each(data, function (i, p) {
+                $("#productBody").append(
+                    `<tr>
+                        <td>${p.id}</td>
+                        <td>${p.name}</td>
+                        <td>${p.description || ''}</td>
+                        <td>${p.price}</td>
+                        <td>${p.category ? p.category.name : ''}</td>
+                        <td>
+                            <button class="btnEdit"
+                                    data-id="${p.id}"
+                                    data-name="${p.name}"
+                                    data-desc="${p.description || ''}"
+                                    data-price="${p.price}"
+                                    data-cate="${p.category ? p.category.id : ''}">Sửa</button>
+                            <button class="btnDelete" data-id="${p.id}">Xóa</button>
+                        </td>
+                     </tr>`
+                );
+            });
+        });
+    }
+
+    // Gọi lần đầu
+    loadCategorySelect("#newCategory");
+    loadCategorySelect("#editCategory");
+    loadProducts();
+
+    // ===== Thêm mới =====
+    $("#addForm").submit(function () {
+        const name = $("#newName").val().trim();
+        const description = $("#newDescription").val().trim();
+        const price = $("#newPrice").val();
+        const categoryId = $("#newCategory").val();
+
+        if (!name || !price) { alert("Vui lòng nhập đủ Name & Price"); return; }
+
+        $.ajax({
+            url: "/api/products",
+            type: "POST",
+            data: {
+                name: name,
+                description: description,
+                price: price,
+                categoryId: categoryId
+            },
+            success: function () {
+                alert("Đã thêm mới!");
+                $("#newName, #newDescription, #newPrice").val("");
+                loadProducts();
+            },
+            error: function () { alert("Thêm mới thất bại!"); }
+        });
+    });
+
+    // ===== Xóa =====
+    $("#productBody").on("click", ".btnDelete", function () {
+        const id = $(this).data("id");
+        if (confirm("Xóa Product ID " + id + " ?")) {
+            $.ajax({
+                url: "/api/products/" + id,
+                type: "DELETE",
+                success: function () {
+                    alert("Đã xóa thành công!");
+                    loadProducts();
+                },
+                error: function () { alert("Xóa thất bại!"); }
+            });
+        }
+    });
+
+    // ===== Mở form sửa =====
+    $("#productBody").on("click", ".btnEdit", function () {
+        $("#editId").val($(this).data("id"));
+        $("#editName").val($(this).data("name"));
+        $("#editDescription").val($(this).data("desc"));
+        $("#editPrice").val($(this).data("price"));
+        loadCategorySelect("#editCategory");
+        $("#editCategory").val($(this).data("cate"));
+        $("#editForm").show();
+    });
+
+    // ===== Cập nhật =====
+    $("#btnUpdate").click(function () {
+        const id = $("#editId").val();
+        const name = $("#editName").val().trim();
+        const description = $("#editDescription").val().trim();
+        const price = $("#editPrice").val();
+        const categoryId = $("#editCategory").val();
+
+        if (!name || !price) { alert("Vui lòng nhập đủ Name & Price"); return; }
+
+        $.ajax({
+            url: "/api/products/" + id,
+            type: "PUT",
+            data: {
+                name: name,
+                description: description,
+                price: price,
+                categoryId: categoryId
+            },
+            success: function () {
+                alert("Đã cập nhật!");
+                $("#editForm").hide();
+                loadProducts();
+            },
+            error: function () { alert("Cập nhật thất bại!"); }
+        });
+    });
+
+    // ===== Hủy sửa =====
+    $("#btnCancel").click(function () {
+        $("#editForm").hide();
+    });
+});
+</script>
+</section>
+</body>
+</html>
